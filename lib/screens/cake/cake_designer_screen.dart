@@ -267,6 +267,7 @@ class _CakeDesignerScreenState extends State<CakeDesignerScreen> {
           'Forma',
           Wrap(
             spacing: 6,
+            runSpacing: 6,
             children: [
               _choice('Redondo', 'round', _shape, (v) {
                 setState(() => _shape = v);
@@ -484,21 +485,47 @@ class _CakeDesignerScreenState extends State<CakeDesignerScreen> {
       ),
     ],
   );
-  Widget _panel(String title, Widget child) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: const TextStyle(color: AppColors.text)),
-        child,
-      ],
-    ),
-  );
+  
+Widget _panel(String title, Widget child) => LayoutBuilder(
+  builder: (context, constraints) {
+    final isNarrow = constraints.maxWidth < 480;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: isNarrow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(color: AppColors.text),
+                ),
+                const SizedBox(height: 10),
+                child,
+              ],
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(color: AppColors.text),
+                ),
+                Flexible(child: child),
+              ],
+            ),
+    );
+  },
+);
   Widget _round(IconData icon, VoidCallback? fn) => IconButton(
     onPressed: fn,
     style: IconButton.styleFrom(

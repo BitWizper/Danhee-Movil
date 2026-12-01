@@ -145,7 +145,7 @@ class _BakerDashboardScreenState extends State<BakerDashboardScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.65,
+                  childAspectRatio: 1.35,
                   children: [
                     _MetricCard(icon: Icons.cake_outlined, label: 'Pasteles publicados', value: '${data.cakes}'),
                     _MetricCard(icon: Icons.receipt_long_outlined, label: 'Pedidos recibidos', value: '${data.orders}'),
