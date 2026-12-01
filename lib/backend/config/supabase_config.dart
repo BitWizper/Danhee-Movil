@@ -9,7 +9,7 @@ class SupabaseConfig {
 
   /// Cargar variables de entorno desde .env
   static Future<void> loadEnv() async {
-    await dotenv.load(fileName: '.env');
+    await dotenv.load(fileName: '.env', isOptional: true);
     _supabaseUrl = dotenv.env['SUPABASE_URL'];
     _supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY'];
   }
@@ -34,10 +34,18 @@ class SupabaseConfig {
   /// Debe llamarse en main.dart antes de runApp()
   static Future<void> initialize() async {
     await loadEnv();
+    // Modo demostración (por defecto): la sesión NO se guarda en disco, así que
+    // cada ejecución empieza en /login. Para conservar la sesión entre
+    // aperturas, agrega PERSIST_SESSION=true en el .env.
+    final persist =
+        (dotenv.env['PERSIST_SESSION'] ?? 'false').toLowerCase() == 'true';
     await Supabase.initialize(
       url: supabaseUrl,
       anonKey: supabaseAnonKey,
-      debug: true, // Habilitar logs en desarrollo
+      authOptions: FlutterAuthClientOptions(
+        localStorage: persist ? null : const EmptyLocalStorage(),
+      ),
+      debug: false, // No exponer información de sesión en logs
     );
   }
 

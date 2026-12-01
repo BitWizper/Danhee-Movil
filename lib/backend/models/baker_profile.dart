@@ -1,3 +1,5 @@
+import 'supabase_user.dart';
+
 /// Modelo de perfil de baker
 /// Mapea con la tabla 'baker_profiles' en PostgreSQL
 class BakerProfile {

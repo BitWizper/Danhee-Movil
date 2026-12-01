@@ -1,165 +1,109 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../../config/app_theme.dart';
 import '../../config/routes.dart';
-import '../../models/appointment.dart';
-import '../../providers/auth_provider.dart';
-import '../../repositories/appointment_repository.dart';
-// import '../../utils/permission_service.dart'; // Temporarily disabled
+import '../../providers/supabase_auth_provider.dart';
+import '../../widgets/common/app_nav.dart';
 
-/// Dashboard básico del repostero con sus solicitudes de cita.
+/// Panel de inicio del repostero.
 class BakerDashboardScreen extends StatelessWidget {
   const BakerDashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final user = context.read<AuthProvider>().user!;
+    final user = context.watch<SupabaseAuthProvider>().user;
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('Dashboard de Repostero')),
-      body: FutureBuilder<List<Appointment>>(
-        future: MockAppointmentRepositories.instance.getAppointments(
-          userId: user.id,
-          isBaker: true,
-        ),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('No se pudieron cargar las citas: ${snapshot.error}'),
-            );
-          }
-          if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.gold),
-            );
-          }
-          final appointments = snapshot.data!;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.store, color: AppColors.gold),
-                  title: Text(user.name ?? 'Mi pastelería'),
-                  subtitle: Text(user.email),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _requestPhotoPermission(
-                      context,
-                      camera: false,
-                    ),
-                    icon: const Icon(Icons.photo_library_outlined),
-                    label: const Text('Permitir galería'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _requestPhotoPermission(
-                      context,
-                      camera: true,
-                    ),
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Permitir cámara'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Solicitudes de cita (${appointments.length})',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              if (appointments.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text('Aún no tienes solicitudes de cita.'),
-                )
-              else
-                ...appointments.map(
-                  (appointment) => Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.event, color: AppColors.gold),
-                      title: Text(appointment.clientName),
-                      subtitle: Text(
-                        '${appointment.formattedDate} · ${appointment.timeSlot}'
-                        '\nEstado: ${appointment.status}'
-                        '${appointment.notes == null ? '' : '\n${appointment.notes}'}',
-                      ),
-                      isThreeLine: appointment.notes != null,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: () =>
-                    GoRouter.of(context).go(AppRoutes.myAppointments),
-                child: const Text('Ver todas las citas'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _requestPhotoPermission(
-    BuildContext context, {
-    required bool camera,
-  }) async {
-    // Temporarily disabled - permission service removed
-    /*
-    final service = PermissionService();
-    final result = camera
-        ? await service.requestCameraAccess()
-        : await service.requestGalleryAccess();
-    if (!context.mounted) return;
-
-    if (result == PermissionAccess.granted ||
-        result == PermissionAccess.limited) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Permiso concedido. La carga de fotos se integrará después.'),
-        ),
-      );
-      return;
-    }
-
-    if (result == PermissionAccess.permanentlyDenied) {
-      final openSettings = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Permiso necesario'),
-          content: const Text(
-            'Habilita el acceso desde los ajustes de la aplicación.',
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('Panel de repostero'),
+        actions: [
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            icon: const Icon(Icons.logout),
+            onPressed: () => AppNav.confirmLogout(context),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Ahora no'),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            'Hola, ${user?.name ?? 'repostero'}',
+            style: const TextStyle(
+              color: AppColors.cream,
+              fontSize: 28,
+              fontFamily: 'Cormorant Garamond',
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Abrir ajustes'),
-            ),
-          ],
-        ),
-      );
-      if (openSettings == true) await service.openSettings();
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result == PermissionAccess.restricted
-              ? 'El dispositivo restringe este permiso.'
-              : 'No se concedió el permiso.',
-        ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Administra tu taller, tus pedidos y las experiencias de degustación.',
+            style: TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: 22),
+          _tile(
+            context,
+            Icons.cake_outlined,
+            'Mi catálogo',
+            'Publica, edita y elimina tus pasteles',
+            AppRoutes.bakerCatalog,
+          ),
+          _tile(
+            context,
+            Icons.receipt_long_outlined,
+            'Pedidos recibidos',
+            'Actualiza el estado de cada pedido',
+            AppRoutes.orders,
+          ),
+          _tile(
+            context,
+            Icons.design_services_outlined,
+            'Cotizaciones de diseños',
+            'Revisa diseños 3D y envía precios',
+            AppRoutes.quotes,
+          ),
+          _tile(
+            context,
+            Icons.event_available_outlined,
+            'Degustaciones',
+            'Confirma o completa citas',
+            AppRoutes.myAppointments,
+          ),
+          _tile(
+            context,
+            Icons.schedule_outlined,
+            'Disponibilidad',
+            'Configura tus días y horarios',
+            AppRoutes.bakerAvailability,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => AppNav.confirmLogout(context),
+            icon: const Icon(Icons.logout),
+            label: const Text('Cerrar sesión'),
+          ),
+        ],
       ),
     );
-    */
   }
+
+  // push (no go) conserva la pila: el botón "atrás" vuelve al panel.
+  Widget _tile(
+    BuildContext c,
+    IconData icon,
+    String title,
+    String subtitle,
+    String route,
+  ) => Card(
+    child: ListTile(
+      leading: Icon(icon, color: AppColors.gold, size: 28),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+      onTap: () => GoRouter.of(c).push(route),
+    ),
+  );
 }

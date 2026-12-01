@@ -1,67 +1,92 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
+import '../../backend/services/commerce_service.dart';
 import '../../config/app_theme.dart';
-import '../../config/routes.dart';
-import '../../providers/auth_provider.dart';
-import '../../repositories/appointment_repository.dart';
+import '../../utils/formatters.dart';
 
-/// Pantalla de agendar cita
 class AppointmentScreen extends StatefulWidget {
-  final String? bakerId;
-
   const AppointmentScreen({this.bakerId, super.key});
+
+  final String? bakerId;
 
   @override
   State<AppointmentScreen> createState() => _AppointmentScreenState();
 }
 
 class _AppointmentScreenState extends State<AppointmentScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _notesController = TextEditingController();
-  DateTime _date = DateTime.now().add(const Duration(days: 1));
-  String _timeSlot = '10:00';
-  bool _isSaving = false;
+  late final CommerceService _service = context.read<CommerceService>();
+  final _notes = TextEditingController();
 
-  static const _timeSlots = ['10:00', '11:30', '13:00', '15:00', '16:30'];
+  List<Map<String, dynamic>> _bakers = [];
+  int? _baker;
+  DateTime _date = DateTime.now().add(const Duration(days: 1));
+  List<String> _slots = [];
+  String? _slot;
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
 
   @override
   void dispose() {
-    _notesController.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    final user = context.read<AuthProvider>().user!;
-    setState(() => _isSaving = true);
+  void _message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _init() async {
     try {
-      await MockAppointmentRepositories.instance.createAppointment(
-        clientId: user.id,
-        clientName: user.name ?? user.email,
-        bakerId: widget.bakerId ?? 'baker-1',
-        bakerName: widget.bakerId == 'baker-2'
-            ? 'Horno de Ana'
-            : 'Dulce Atelier',
+      _bakers = await _service.availableBakers();
+      final requested = widget.bakerId == null
+          ? null
+          : int.tryParse(widget.bakerId!);
+      final exists = _bakers.any((b) => b['id'] == requested);
+      _baker = exists
+          ? requested
+          : (_bakers.isEmpty ? null : _bakers.first['id'] as int);
+      if (_baker != null) await _loadSlots();
+    } catch (e) {
+      _message(describeError(e));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadSlots() async {
+    final baker = _baker;
+    if (baker == null) return;
+    try {
+      _slots = await _service.availableSlots(baker, _date);
+    } catch (e) {
+      _slots = [];
+      _message(describeError(e));
+    }
+    _slot = _slots.isEmpty ? null : _slots.first;
+  }
+
+  Future<void> _submit() async {
+    setState(() => _saving = true);
+    try {
+      await _service.requestTasting(
+        bakerId: _baker!,
         date: _date,
-        timeSlot: _timeSlot,
-        notes: _notesController.text.trim().isEmpty
-            ? null
-            : _notesController.text.trim(),
+        time: _slot!,
+        notes: _notes.text,
       );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cita solicitada correctamente')),
-      );
-      GoRouter.of(context).go(AppRoutes.myAppointments);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo agendar la cita: $error')),
-        );
-      }
+      _message('Solicitud enviada. El repostero debe confirmarla.');
+      await _loadSlots();
+    } catch (e) {
+      _message('No se pudo reservar: ${describeError(e)}');
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -69,63 +94,117 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('Agendar Cita')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text(
-              'Solicita una asesoría con ${widget.bakerId == 'baker-2' ? 'Horno de Ana' : 'Dulce Atelier'}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 24),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Fecha'),
-              subtitle: Text('${_date.day}/${_date.month}/${_date.year}'),
-              trailing: const Icon(Icons.calendar_month),
-              onTap: () async {
-                final selected = await showDatePicker(
-                  context: context,
-                  initialDate: _date,
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                );
-                if (selected != null) setState(() => _date = selected);
-              },
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _timeSlot,
-              decoration: const InputDecoration(labelText: 'Horario'),
-              items: _timeSlots
-                  .map(
-                    (time) => DropdownMenuItem(value: time, child: Text(time)),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) setState(() => _timeSlot = value);
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _notesController,
-              minLines: 3,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Cuéntanos qué necesitas (opcional)',
-                alignLabelWithHint: true,
+      appBar: AppBar(title: const Text('Degustación y cita')),
+      body: _loading
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.gold),
+            )
+          : _bakers.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Todavía no hay reposteros verificados con horarios disponibles.',
+                  textAlign: TextAlign.center,
+                ),
               ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                const Text(
+                  'Agenda una degustación',
+                  style: TextStyle(fontSize: 26, color: AppColors.cream),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Elige un repostero, fecha y horario disponible para conocer sabores y opciones.',
+                  style: TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 22),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('baker-$_baker'),
+                  initialValue: _baker,
+                  decoration: const InputDecoration(labelText: 'Repostero'),
+                  items: _bakers
+                      .map(
+                        (b) => DropdownMenuItem<int>(
+                          value: b['id'] as int,
+                          child: Text(
+                            '${b['business_name']} · ${b['location']}',
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) async {
+                    setState(() => _baker = v);
+                    await _loadSlots();
+                    if (mounted) setState(() {});
+                  },
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      firstDate: DateTime.now().add(const Duration(days: 1)),
+                      lastDate: DateTime.now().add(const Duration(days: 180)),
+                      initialDate: _date,
+                    );
+                    if (picked != null) {
+                      setState(() => _date = picked);
+                      await _loadSlots();
+                      if (mounted) setState(() {});
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(Formatters.date(_date)),
+                ),
+                const SizedBox(height: 16),
+                if (_slots.isEmpty)
+                  const Text(
+                    'No hay horarios disponibles para esta fecha. Prueba otro día o consulta al repostero.',
+                    style: TextStyle(color: AppColors.warning),
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                      'slot-$_baker-${_date.toIso8601String()}-${_slots.length}',
+                    ),
+                    initialValue: _slot,
+                    decoration: const InputDecoration(
+                      labelText: 'Horario disponible',
+                    ),
+                    items: _slots
+                        .map(
+                          (s) => DropdownMenuItem<String>(
+                            value: s,
+                            child: Text(s),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setState(() => _slot = v),
+                  ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: '¿Qué te gustaría probar o consultar?',
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: _saving || _baker == null || _slot == null
+                      ? null
+                      : _submit,
+                  child: Text(
+                    _saving ? 'Enviando...' : 'Solicitar degustación',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _isSaving ? null : _submit,
-              child: Text(_isSaving ? 'Enviando...' : 'Solicitar cita'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

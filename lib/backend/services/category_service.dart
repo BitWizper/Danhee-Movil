@@ -8,10 +8,10 @@ class CategoryService {
 
   /// Obtener todas las categorías activas
   Future<List<Category>> getCategories({bool activeOnly = true}) async {
-    final query = _client.from(SupabaseConfig.tableCategories);
+    var query = _client.from(SupabaseConfig.tableCategories).select();
 
     if (activeOnly) {
-      query.eq('is_active', true);
+      query = query.eq('is_active', true);
     }
 
     final response = await query.order('sort_order');

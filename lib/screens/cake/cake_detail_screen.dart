@@ -1,109 +1,155 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
+import '../../backend/services/commerce_service.dart';
 import '../../config/app_theme.dart';
 import '../../config/routes.dart';
-import '../../models/cake.dart';
-import '../../providers/auth_provider.dart';
-import '../../providers/cart_provider.dart';
-import '../../repositories/cake_repository.dart';
+import '../../providers/supabase_auth_provider.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/common/cake_image.dart';
 
-/// Pantalla de detalle de pastel
-class CakeDetailScreen extends StatelessWidget {
+class CakeDetailScreen extends StatefulWidget {
+  const CakeDetailScreen({required this.cakeId, super.key});
+
   final String cakeId;
 
-  const CakeDetailScreen({required this.cakeId, super.key});
+  @override
+  State<CakeDetailScreen> createState() => _CakeDetailScreenState();
+}
+
+class _CakeDetailScreenState extends State<CakeDetailScreen> {
+  late final CommerceService _service = context.read<CommerceService>();
+  late final Future<Map<String, dynamic>> _future;
+  bool _adding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = int.tryParse(widget.cakeId);
+    _future = id == null
+        ? Future<Map<String, dynamic>>.error(
+            const ServiceException('Pastel no válido.'),
+          )
+        : _service.cakeById(id);
+  }
+
+  Future<void> _addToCart(Map<String, dynamic> cake) async {
+    final auth = context.read<SupabaseAuthProvider>();
+    if (!auth.isAuthenticated) {
+      final from = Uri.encodeComponent('/pastel/${widget.cakeId}');
+      context.go('${AppRoutes.login}?from=$from');
+      return;
+    }
+    if (!auth.isClient) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Solo los clientes pueden hacer pedidos.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _adding = true);
+    try {
+      await _service.addCartItem(
+        cakeId: cake['id'] as int,
+        bakerId: cake['baker_id'] as int,
+        name: cake['name'] as String,
+        price: (cake['price'] as num).toDouble(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Agregado al carrito.')));
+      context.push(AppRoutes.cart);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Cake?>(
-      future: MockRepositories.cakes.getCakeById(cakeId),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _future,
       builder: (context, snapshot) {
-        final cake = snapshot.data;
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            backgroundColor: AppColors.bg,
+            body: Center(
+              child: CircularProgressIndicator(color: AppColors.gold),
+            ),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Scaffold(
+            backgroundColor: AppColors.bg,
+            appBar: AppBar(title: const Text('Detalle del pastel')),
+            body: const Center(child: Text('No se encontró el pastel.')),
+          );
+        }
+        final cake = snapshot.data!;
+        final baker = cake['baker_profiles'] as Map?;
+        final category = cake['categories'] as Map?;
+        final imageUrl = (cake['image_url'] as String?) ?? '';
+
         return Scaffold(
           backgroundColor: AppColors.bg,
-          appBar: AppBar(title: const Text('Detalle del Pastel')),
-          body: snapshot.hasError
-              ? Center(
-                  child: Text('No se pudo cargar el pastel: ${snapshot.error}'),
-                )
-              : cake == null
-              ? snapshot.connectionState == ConnectionState.done
-                    ? const Center(child: Text('Pastel no encontrado'))
-                    : const Center(
-                        child: CircularProgressIndicator(color: AppColors.gold),
-                      )
-              : ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    Container(
-                      height: 240,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface2,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.cake_outlined,
-                        size: 96,
-                        color: AppColors.gold,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      cake.name,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      cake.formattedPrice,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(color: AppColors.gold),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      cake.description,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Elaborado por ${cake.bakerName ?? 'repostero local'}',
-                    ),
-                    const SizedBox(height: 28),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final auth = context.read<AuthProvider>();
-                        if (!auth.isAuthenticated || !auth.isClient) {
-                          GoRouter.of(context).go(AppRoutes.cart);
-                          return;
-                        }
-                        final added = await context
-                            .read<CartProvider>()
-                            .addToCart(cake);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                added
-                                    ? 'Agregado al carrito'
-                                    : 'No se pudo agregar al carrito',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.add_shopping_cart),
-                      label: const Text('Agregar al carrito'),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => GoRouter.of(
-                        context,
-                      ).go('${AppRoutes.appointment}/${cake.bakerId}'),
-                      child: const Text('Agendar cita con el repostero'),
-                    ),
-                  ],
+          appBar: AppBar(title: const Text('Detalle del pastel')),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              CakeImage(
+                url: imageUrl,
+                categorySlug: category?['slug'] as String?,
+                height: 240,
+                width: double.infinity,
+                iconSize: 90,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                '${cake['name']}',
+                style: const TextStyle(
+                  color: AppColors.cream,
+                  fontSize: 28,
+                  fontFamily: 'Cormorant Garamond',
                 ),
+              ),
+              Text(
+                Formatters.money(cake['price'] as num),
+                style: const TextStyle(color: AppColors.gold, fontSize: 22),
+              ),
+              const SizedBox(height: 12),
+              Text('${cake['description'] ?? ''}'),
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: baker == null
+                    ? null
+                    : () => context.push('/repostero/${cake['baker_id']}'),
+                child: Text(
+                  'Elaborado por ${baker?['business_name'] ?? 'Repostero DAN HEE'}',
+                  style: const TextStyle(color: AppColors.gold),
+                ),
+              ),
+              Text('Categoría: ${category?['name'] ?? 'Especial'}'),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: _adding ? null : () => _addToCart(cake),
+                icon: const Icon(Icons.add_shopping_cart),
+                label: Text(_adding ? 'Agregando...' : 'Agregar al carrito'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () =>
+                    context.push('${AppRoutes.appointment}/${cake['baker_id']}'),
+                child: const Text('Solicitar degustación'),
+              ),
+            ],
+          ),
         );
       },
     );

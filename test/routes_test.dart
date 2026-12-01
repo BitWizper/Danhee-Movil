@@ -1,18 +1,21 @@
-import 'package:flutter/widgets.dart';
+import 'package:danhee_movil/backend/models/supabase_user.dart';
 import 'package:danhee_movil/config/routes.dart';
 import 'package:danhee_movil/main.dart';
-import 'package:danhee_movil/models/user.dart';
-import 'package:danhee_movil/providers/auth_provider.dart';
-import 'package:danhee_movil/providers/cart_provider.dart';
+import 'package:danhee_movil/backend/services/commerce_service.dart';
+import 'package:danhee_movil/providers/supabase_auth_provider.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-class _TestAuthProvider extends AuthProvider {
-  User? currentUser;
+import 'fake_commerce_service.dart';
+
+/// Provider de autenticación para pruebas: no usa Supabase.
+class _TestAuthProvider extends SupabaseAuthProvider {
+  SupabaseUser? currentUser;
 
   @override
-  User? get user => currentUser;
+  SupabaseUser? get user => currentUser;
 
   @override
   bool get isAuthenticated => currentUser != null;
@@ -23,14 +26,25 @@ class _TestAuthProvider extends AuthProvider {
   @override
   bool get isClient => currentUser?.isClient ?? false;
 
-  void authenticate(User user) {
+  void authenticate(SupabaseUser user) {
     currentUser = user;
     notifyListeners();
   }
 }
 
+SupabaseUser _user(String id, String role) => SupabaseUser(
+  id: id,
+  name: 'Usuario de prueba',
+  email: '$id@test.invalid',
+  role: role,
+  createdAt: DateTime(2026, 1, 1),
+  updatedAt: DateTime(2026, 1, 1),
+);
+
 void main() {
-  testWidgets('redirects guests from protected routes to login', (tester) async {
+  testWidgets('redirects guests from protected routes to login', (
+    tester,
+  ) async {
     final auth = _TestAuthProvider();
     final router = createGoRouter(auth);
     addTearDown(router.dispose);
@@ -47,13 +61,11 @@ void main() {
     );
   });
 
-  testWidgets('redirects clients away from the baker dashboard', (tester) async {
+  testWidgets('redirects clients away from the baker dashboard', (
+    tester,
+  ) async {
     final auth = _TestAuthProvider()
-      ..currentUser = User(
-        id: 'client-test',
-        email: 'client@test.invalid',
-        role: 'cliente',
-      );
+      ..currentUser = _user('client-test', 'client');
     final router = createGoRouter(auth);
     addTearDown(router.dispose);
 
@@ -67,11 +79,7 @@ void main() {
 
   testWidgets('redirects bakers away from client-only routes', (tester) async {
     final auth = _TestAuthProvider()
-      ..currentUser = User(
-        id: 'baker-test',
-        email: 'baker@test.invalid',
-        role: 'repostero',
-      );
+      ..currentUser = _user('baker-test', 'baker');
     final router = createGoRouter(auth);
     addTearDown(router.dispose);
 
@@ -85,11 +93,7 @@ void main() {
 
   testWidgets('allows a client to open the cart', (tester) async {
     final auth = _TestAuthProvider()
-      ..authenticate(User(
-        id: 'client-test',
-        email: 'client@test.invalid',
-        role: 'cliente',
-      ));
+      ..authenticate(_user('client-test', 'client'));
     final router = createGoRouter(auth);
     addTearDown(router.dispose);
 
@@ -100,13 +104,27 @@ void main() {
 
     expect(router.routeInformationProvider.value.uri.path, '/carrito');
   });
+
+  testWidgets('blocks open redirects after login', (tester) async {
+    final auth = _TestAuthProvider()
+      ..authenticate(_user('client-test', 'client'));
+    final router = createGoRouter(auth);
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(_app(auth, router));
+    await tester.pump();
+    router.go('/login?from=//evil.example.com');
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(router.routeInformationProvider.value.uri.path, '/');
+  });
 }
 
 Widget _app(_TestAuthProvider auth, GoRouter router) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider<AuthProvider>.value(value: auth),
-      ChangeNotifierProvider(create: (_) => CartProvider()),
+      ChangeNotifierProvider<SupabaseAuthProvider>.value(value: auth),
+      Provider<CommerceService>.value(value: FakeCommerceService()),
     ],
     child: DanheeApp(router: router),
   );

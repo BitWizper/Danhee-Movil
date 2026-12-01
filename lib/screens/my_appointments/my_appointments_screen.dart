@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_theme.dart';
-import '../../models/appointment.dart';
-import '../../providers/auth_provider.dart';
-import '../../repositories/appointment_repository.dart';
 
-/// Citas relacionadas con el usuario autenticado.
+import '../../backend/services/commerce_service.dart';
+import '../../config/app_theme.dart';
+import '../../providers/supabase_auth_provider.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/common/app_nav.dart';
+
 class MyAppointmentsScreen extends StatefulWidget {
   const MyAppointmentsScreen({super.key});
 
@@ -14,76 +15,119 @@ class MyAppointmentsScreen extends StatefulWidget {
 }
 
 class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
-  late Future<List<Appointment>> _appointments;
+  static const _statusLabels = {
+    'pending': 'Pendiente',
+    'confirmed': 'Confirmada',
+    'completed': 'Completada',
+    'cancelled': 'Cancelada',
+  };
+
+  late final CommerceService _service = context.read<CommerceService>();
+  late final bool _baker = context.read<SupabaseAuthProvider>().isBaker;
+  late Future<List<Map<String, dynamic>>> _future;
 
   @override
   void initState() {
     super.initState();
-    _loadAppointments();
+    _future = _service.appointments(baker: _baker);
   }
 
-  void _loadAppointments() {
-    final user = context.read<AuthProvider>().user!;
-    _appointments = MockAppointmentRepositories.instance.getAppointments(
-      userId: user.id,
-      isBaker: user.isBaker,
-    );
+  void _reload() =>
+      setState(() {
+      _future = _service.appointments(baker: _baker);
+    });
+
+  Future<void> _update(int id, String status) async {
+    try {
+      await _service.updateAppointment(id, status);
+      _reload();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeError(e))));
+      }
+    }
+  }
+
+  List<PopupMenuEntry<String>> _actions(String status) {
+    if (status == 'cancelled' || status == 'completed') return const [];
+    if (_baker) {
+      return [
+        if (status == 'pending')
+          const PopupMenuItem(value: 'confirmed', child: Text('Confirmar')),
+        if (status == 'confirmed')
+          const PopupMenuItem(value: 'completed', child: Text('Completar')),
+        const PopupMenuItem(value: 'cancelled', child: Text('Cancelar')),
+      ];
+    }
+    return const [
+      PopupMenuItem(value: 'cancelled', child: Text('Cancelar solicitud')),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final isBaker = context.read<AuthProvider>().isBaker;
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: Text(isBaker ? 'Citas recibidas' : 'Mis Citas')),
-      body: FutureBuilder<List<Appointment>>(
-        future: _appointments,
+      appBar: AppBar(
+        leading: AppNav.back(context),
+        actions: AppNav.actions(context),
+        title: Text(_baker ? 'Agenda de degustaciones' : 'Mis degustaciones'),
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('No se pudieron cargar las citas: ${snapshot.error}'),
-            );
-          }
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState != ConnectionState.done) {
             return const Center(
               child: CircularProgressIndicator(color: AppColors.gold),
             );
           }
-          final appointments = snapshot.data!;
-          if (appointments.isEmpty) {
-            return const Center(child: Text('Todavía no tienes citas.'));
+          if (snapshot.hasError) {
+            return Center(child: Text(describeError(snapshot.error!)));
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: appointments.length,
-            itemBuilder: (context, index) {
-              final appointment = appointments[index];
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.event, color: AppColors.gold),
-                  title: Text(
-                    isBaker ? appointment.clientName : appointment.bakerName,
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) {
+            return const Center(
+              child: Text('Todavía no tienes degustaciones agendadas.'),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              itemBuilder: (context, i) {
+                final a = rows[i];
+                final status = (a['status'] as String?) ?? 'pending';
+                final date = DateTime.tryParse('${a['date']}');
+                final who = _baker
+                    ? ((a['users'] as Map?)?['name'] ?? 'Cliente')
+                    : ((a['baker_profiles'] as Map?)?['business_name'] ??
+                          'Repostero');
+                final actions = _actions(status);
+                return Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.event_available,
+                      color: AppColors.gold,
+                    ),
+                    title: Text('$who'),
+                    subtitle: Text(
+                      '${date == null ? '' : Formatters.date(date)} · ${Formatters.time('${a['time_slot']}')}\n'
+                      'Estado: ${_statusLabels[status] ?? status}\n'
+                      '${a['notes'] ?? ''}',
+                    ),
+                    isThreeLine: true,
+                    trailing: actions.isEmpty
+                        ? null
+                        : PopupMenuButton<String>(
+                            onSelected: (v) => _update(a['id'] as int, v),
+                            itemBuilder: (_) => actions,
+                          ),
                   ),
-                  subtitle: Text(
-                    '${appointment.formattedDate} · ${appointment.timeSlot}\n'
-                    'Estado: ${appointment.status}'
-                    '${appointment.notes == null ? '' : '\n${appointment.notes}'}',
-                  ),
-                  isThreeLine: appointment.notes != null,
-                  trailing: appointment.isCancelled
-                      ? null
-                      : IconButton(
-                          tooltip: 'Cancelar cita',
-                          icon: const Icon(Icons.close, color: AppColors.error),
-                          onPressed: () async {
-                            await MockAppointmentRepositories.instance
-                                .cancelAppointment(appointment.id);
-                            if (mounted) setState(_loadAppointments);
-                          },
-                        ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),

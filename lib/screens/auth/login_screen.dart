@@ -158,11 +158,11 @@ class _LoginScreenState extends State<LoginScreen>
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: const LinearGradient(
-                                colors: [Color(0xFFD4AF37), Color(0xFFB8860B)],
+                                colors: [Color(0xFFC9A96E), Color(0xFF8A7048)],
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFD4AF37).withOpacity(0.3),
+                                  color: const Color(0xFFC9A96E).withOpacity(0.3),
                                   blurRadius: 20,
                                   spreadRadius: 5,
                                 ),
@@ -182,7 +182,7 @@ class _LoginScreenState extends State<LoginScreen>
                             style: TextStyle(
                               fontSize: 56,
                               fontWeight: FontWeight.w300,
-                              color: Color(0xFFD4AF37),
+                              color: Color(0xFFC9A96E),
                               letterSpacing: 8,
                               height: 1.2,
                             ),
@@ -229,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 _obscurePassword
                                     ? Icons.visibility_outlined
                                     : Icons.visibility_off_outlined,
-                                color: const Color(0xFFD4AF37),
+                                color: const Color(0xFFC9A96E),
                               ),
                               onPressed: () {
                                 setState(() {
@@ -272,7 +272,7 @@ class _LoginScreenState extends State<LoginScreen>
                               child: Text(
                                 '¿Olvidaste tu contraseña?',
                                 style: TextStyle(
-                                  color: const Color(0xFFD4AF37).withOpacity(0.9),
+                                  color: const Color(0xFFC9A96E).withOpacity(0.9),
                                   fontSize: 14,
                                   fontWeight: FontWeight.w400,
                                   letterSpacing: 0.5,
@@ -320,8 +320,9 @@ class _LoginScreenState extends State<LoginScreen>
                           const SizedBox(height: 32),
 
                           // ¿No tienes cuenta?
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 '¿No tienes cuenta? ',
@@ -350,7 +351,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 child: const Text(
                                   'Regístrate aquí',
                                   style: TextStyle(
-                                    color: Color(0xFFD4AF37),
+                                    color: Color(0xFFC9A96E),
                                     fontWeight: FontWeight.w600,
                                     fontSize: 14,
                                     letterSpacing: 0.5,
@@ -414,12 +415,12 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           prefixIcon: Icon(
             icon,
-            color: const Color(0xFFD4AF37).withOpacity(0.8),
+            color: const Color(0xFFC9A96E).withOpacity(0.8),
             size: 22,
           ),
           suffixIcon: suffixIcon,
           floatingLabelStyle: const TextStyle(
-            color: Color(0xFFD4AF37),
+            color: Color(0xFFC9A96E),
             fontSize: 12,
           ),
         ),
@@ -438,12 +439,12 @@ class _LoginScreenState extends State<LoginScreen>
       height: 56,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFD4AF37), Color(0xFFB8860B)],
+          colors: [Color(0xFFC9A96E), Color(0xFF8A7048)],
         ),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFD4AF37).withOpacity(0.3),
+            color: const Color(0xFFC9A96E).withOpacity(0.3),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),

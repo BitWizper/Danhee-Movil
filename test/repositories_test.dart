@@ -1,6 +1,5 @@
 import 'package:danhee_movil/models/cake.dart';
 import 'package:danhee_movil/repositories/appointment_repository.dart';
-import 'package:danhee_movil/repositories/auth_repository.dart';
 import 'package:danhee_movil/repositories/cake_repository.dart';
 import 'package:danhee_movil/repositories/cart_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,21 +65,6 @@ void main() {
         isBaker: false,
       );
       expect(appointments.single.isCancelled, isTrue);
-    });
-
-    test('supports demo logins and rejects invalid credentials', () async {
-      final repository = MockAuthRepository();
-
-      final client = await repository.login(
-        'cliente@danhee.test',
-        'cliente123',
-      );
-      expect(client.user.isClient, isTrue);
-
-      await expectLater(
-        repository.login('cliente@danhee.test', 'wrong-password'),
-        throwsStateError,
-      );
     });
   });
 }

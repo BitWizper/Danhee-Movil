@@ -116,3 +116,53 @@ La conexión real del backend queda desacoplada: su URL se configura mediante
 `--dart-define=API_BASE_URL=https://tu-api`). Los contratos e implementaciones de
 datos están en `lib/repositories/`; ahí se conectará el backend real mediante
 `ApiService`, sin cambiar ahora la lógica mock ni la base de datos.
+
+## Configuración de Supabase y registro
+
+1. Copia `.env.example` como `.env` y completa `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la clave publicable/anon de tu propio proyecto. Nunca coloques una `service_role` en la app móvil.
+2. Ejecuta las migraciones SQL en orden: `001_create_tables.sql`, `002_rls_policies.sql`, `003_storage_config.sql` (si aplica) y `004_handle_new_user.sql`.
+3. La migración `004` crea el registro de `users` y, para el rol repostero, su fila en `baker_profiles`. Los reposteros nuevos quedan con `is_verified = false`.
+4. En Supabase Auth configura si exigirás confirmación de correo. La app contempla los dos casos: sesión inmediata o confirmación antes del primer inicio de sesión.
+
+## Personalizador 3D
+
+La ruta `/disenador` muestra un pastel procedural Three.js dentro de un WebView. Permite cambiar niveles, forma, cobertura y decoración, girar la vista con el dedo y guardar la configuración en `cake_designs`. Requiere conexión a internet para cargar Three.js desde jsDelivr. Es una previsualización conceptual; no calcula cotizaciones ni sustituye la aprobación del repostero.
+
+Para compilar después de incorporar dependencias: `flutter pub get`.
+
+## DAN HEE — flujo comercial integrado (migración 005)
+
+Esta versión conecta catálogo, personalizador 3D, cotizaciones, carrito, pedidos y degustaciones con Supabase. No integra pagos ni captura datos bancarios: el pedido se registra como solicitud y el cliente coordina el pago directamente con el repostero fuera de la app.
+
+### Configuración
+
+1. Copia `.env.example` a `.env` y completa `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
+2. Ejecuta las migraciones en orden `001` a `005` desde Supabase SQL Editor.
+3. Para mostrar a un repostero en el catálogo, un administrador debe aprobar su perfil: `update public.baker_profiles set is_verified = true where user_id = 'UUID_DEL_REPOSTERO';`.
+4. Los horarios iniciales de degustación se crean automáticamente para los perfiles existentes y los nuevos. Cada repostero puede modificarlos desde **Disponibilidad**.
+5. Ejecuta `flutter pub get`, `flutter analyze`, `flutter test` y `flutter run`.
+
+### Flujo de cliente
+
+- Explorar muestra pasteles de reposteros aprobados y permite agregarlos al carrito.
+- El personalizador guarda la configuración 3D y envía una solicitud de cotización. La cifra mostrada es una estimación, no una oferta vinculante.
+- El repostero responde desde **Cotizaciones** con su precio final. El cliente acepta y el diseño se agrega al carrito.
+- El carrito permite cambiar cantidades y enviar una solicitud de pedido. La función SQL valida que todos los artículos pertenezcan al mismo repostero, calcula el subtotal en servidor, crea la orden y sus partidas y vacía el carrito.
+- **Mis pedidos** muestra el avance: solicitud, aceptado, preparación, listo, entregado o cancelado.
+- **Agendar degustación** consulta los horarios del repostero y evita reservar un horario ocupado.
+
+### Flujo de repostero
+
+- **Mi catálogo** permite crear, editar y eliminar pasteles.
+- **Cotizaciones** permite revisar diseños pendientes y responder con un precio final.
+- **Pedidos recibidos** permite actualizar el estado del pedido.
+- **Degustaciones** permite confirmar, completar o cancelar solicitudes.
+- **Disponibilidad** permite publicar y eliminar horarios.
+
+### Consideraciones
+
+- No se realizan cobros desde esta versión. El botón de carrito crea una solicitud comercial, no un pago.
+- El precio dinámico del diseñador es orientativo y se calcula localmente por niveles, forma, cobertura, textura y extras. El precio que se convierte en pedido es el que establece el repostero al cotizar.
+- El personalizador 3D usa Three.js cargado desde CDN dentro de WebView; el dispositivo necesita conexión a internet para descargar la librería.
+- El catálogo público solo muestra talleres con `is_verified = true`.
+- Los pedidos del carrito se separan por repostero: una orden solo puede pertenecer a un taller. Si el carrito contiene productos de varios talleres, la función SQL lo informa y se debe completar un pedido por taller.

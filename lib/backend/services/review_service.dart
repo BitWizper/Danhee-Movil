@@ -1,10 +1,11 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../config/supabase_config.dart';
 import '../models/review.dart';
 
 /// Servicio de gestión de reseñas
 class ReviewService {
-  final SupabaseClient _client = SupabaseConfig.client;
+  SupabaseClient get _client => SupabaseConfig.client;
 
   /// Obtener reseñas de un baker
   Future<List<Review>> getReviewsByBaker(int bakerId) async {
@@ -35,57 +36,25 @@ class ReviewService {
     required double rating,
     String? comment,
   }) async {
-    final response = await _client.from(SupabaseConfig.tableReviews).insert({
-      'client_id': clientId,
-      'baker_id': bakerId,
-      'rating': rating,
-      'comment': comment,
-    }).select().single();
+    final response = await _client
+        .from(SupabaseConfig.tableReviews)
+        .insert({
+          'client_id': clientId,
+          'baker_id': bakerId,
+          'rating': rating,
+          'comment': comment,
+        })
+        .select()
+        .single();
 
-    // Actualizar rating promedio del baker
-    await _updateBakerRating(bakerId);
+    // El promedio del repostero lo recalcula el trigger refresh_baker_rating (migración 006).
 
     return Review.fromJson(response);
   }
 
-  /// Actualizar rating promedio del baker
-  Future<void> _updateBakerRating(int bakerId) async {
-    final reviews = await getReviewsByBaker(bakerId);
-
-    if (reviews.isEmpty) {
-      await _client
-          .from(SupabaseConfig.tableBakerProfiles)
-          .update({'average_rating': 0.0, 'total_reviews': 0})
-          .eq('id', bakerId);
-      return;
-    }
-
-    final totalRating = reviews.fold<double>(0, (sum, r) => sum + r.rating);
-    final averageRating = totalRating / reviews.length;
-
-    await _client
-        .from(SupabaseConfig.tableBakerProfiles)
-        .update({
-          'average_rating': averageRating,
-          'total_reviews': reviews.length,
-        })
-        .eq('id', bakerId);
-  }
-
   /// Eliminar reseña
   Future<void> deleteReview(int id) async {
-    // Obtener baker_id antes de eliminar
-    final review = await _client
-        .from(SupabaseConfig.tableReviews)
-        .select()
-        .eq('id', id)
-        .single();
-
+    // El trigger refresh_baker_rating recalcula el promedio al borrar.
     await _client.from(SupabaseConfig.tableReviews).delete().eq('id', id);
-
-    // Actualizar rating del baker
-    if (review != null) {
-      await _updateBakerRating(review['baker_id'] as int);
-    }
   }
 }

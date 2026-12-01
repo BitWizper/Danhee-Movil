@@ -1,7 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../models/baker_profile.dart';
-import '../models/supabase_user.dart';
 
 /// Servicio de gestión de perfiles de bakers
 class BakerService {

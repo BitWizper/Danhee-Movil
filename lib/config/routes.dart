@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
+
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -7,10 +9,14 @@ import '../screens/explore/explore_screen.dart';
 import '../screens/baker/baker_profile_screen.dart';
 import '../screens/baker/baker_dashboard_screen.dart';
 import '../screens/cake/cake_detail_screen.dart';
+import '../screens/cake/cake_designer_screen.dart';
 import '../screens/appointment/appointment_screen.dart';
 import '../screens/cart/cart_screen.dart';
-import '../screens/checkout/checkout_screen.dart';
 import '../screens/my_appointments/my_appointments_screen.dart';
+import '../screens/orders/orders_screen.dart';
+import '../screens/orders/quotes_screen.dart';
+import '../screens/baker/baker_catalog_screen.dart';
+import '../screens/baker/baker_availability_screen.dart';
 import '../config/app_theme.dart';
 import '../providers/supabase_auth_provider.dart';
 
@@ -29,7 +35,12 @@ class AppRoutes {
   static const String cart = '/carrito';
   static const String checkout = '/checkout';
   static const String myAppointments = '/mis-citas';
-  
+  static const String cakeDesigner = '/disenador';
+  static const String orders = '/mis-pedidos';
+  static const String quotes = '/cotizaciones';
+  static const String bakerCatalog = '/mi-catalogo';
+  static const String bakerAvailability = '/disponibilidad';
+
   // Categorías
   static const String wedding = '/wedding';
   static const String anniversary = '/anniversary';
@@ -42,46 +53,52 @@ class AppRoutes {
 
 /// Crea el router enlazado al estado de autenticación de la sesión.
 GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
-  initialLocation: AppRoutes.home,
-  debugLogDiagnostics: true,
+  initialLocation: AppRoutes.login,
+  debugLogDiagnostics: kDebugMode,
   refreshListenable: authProvider,
   redirect: (context, state) {
     final isAuthenticated = authProvider.isAuthenticated;
     final location = state.matchedLocation;
     final isLoginOrRegister =
         location == AppRoutes.login || location == AppRoutes.register;
-    final isBakerRoute = location == AppRoutes.bakerDashboard;
-    final isClientRoute = location == AppRoutes.appointment ||
+    final isBakerOnly =
+        location == AppRoutes.bakerDashboard ||
+        location == AppRoutes.bakerCatalog ||
+        location == AppRoutes.bakerAvailability;
+    final isClientOnly =
+        location == AppRoutes.appointment ||
         location.startsWith('${AppRoutes.appointment}/') ||
         location == AppRoutes.cart ||
         location == AppRoutes.checkout ||
-        location == AppRoutes.myAppointments;
+        location == AppRoutes.cakeDesigner;
+    final isPrivate =
+        isBakerOnly ||
+        isClientOnly ||
+        location == AppRoutes.myAppointments ||
+        location == AppRoutes.orders ||
+        location == AppRoutes.quotes;
 
-    if (!isAuthenticated && (isBakerRoute || isClientRoute)) {
+    // La pantalla principal requiere iniciar sesión. La app comienza en /login.
+    if (!isAuthenticated && (isPrivate || location == AppRoutes.home)) {
       return Uri(
         path: AppRoutes.login,
         queryParameters: {'from': state.uri.toString()},
       ).toString();
     }
-
     if (isAuthenticated && isLoginOrRegister) {
-      final requestedLocation = state.uri.queryParameters['from'];
-      if (requestedLocation != null &&
-          requestedLocation.startsWith('/') &&
-          !requestedLocation.startsWith('//') &&
-          requestedLocation != AppRoutes.login &&
-          requestedLocation != AppRoutes.register) {
-        return requestedLocation;
-      }
+      final requested = state.uri.queryParameters['from'];
+      if (requested != null &&
+          requested.startsWith('/') &&
+          !requested.startsWith('//') &&
+          requested != AppRoutes.login &&
+          requested != AppRoutes.register)
+        return requested;
       return authProvider.isBaker ? AppRoutes.bakerDashboard : AppRoutes.home;
     }
-
-    if (isAuthenticated && isBakerRoute && !authProvider.isBaker) {
+    if (isAuthenticated && isBakerOnly && !authProvider.isBaker)
       return AppRoutes.home;
-    }
-    if (isAuthenticated && isClientRoute && !authProvider.isClient) {
-      return authProvider.isBaker ? AppRoutes.bakerDashboard : AppRoutes.home;
-    }
+    if (isAuthenticated && isClientOnly && !authProvider.isClient)
+      return AppRoutes.bakerDashboard;
     return null;
   },
   routes: [
@@ -122,7 +139,12 @@ GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
         return CakeDetailScreen(cakeId: cakeId);
       },
     ),
-    
+    GoRoute(
+      path: AppRoutes.cakeDesigner,
+      name: 'cake-designer',
+      builder: (context, state) => const CakeDesignerScreen(),
+    ),
+
     // Categorías
     GoRoute(
       path: AppRoutes.wedding,
@@ -159,7 +181,7 @@ GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
       name: 'babyshower',
       builder: (context, state) => const ExploreScreen(category: 'babyshower'),
     ),
-    
+
     // Rutas protegidas (requieren autenticación)
     GoRoute(
       path: AppRoutes.appointment,
@@ -182,7 +204,7 @@ GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
     GoRoute(
       path: AppRoutes.checkout,
       name: 'checkout',
-      builder: (context, state) => const CheckoutScreen(),
+      builder: (context, state) => const CartScreen(),
     ),
     GoRoute(
       path: AppRoutes.myAppointments,
@@ -194,6 +216,26 @@ GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
       name: 'baker-dashboard',
       builder: (context, state) => const BakerDashboardScreen(),
     ),
+    GoRoute(
+      path: AppRoutes.orders,
+      name: 'orders',
+      builder: (context, state) => const OrdersScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.quotes,
+      name: 'quotes',
+      builder: (context, state) => const QuotesScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.bakerCatalog,
+      name: 'baker-catalog',
+      builder: (context, state) => const BakerCatalogScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.bakerAvailability,
+      name: 'baker-availability',
+      builder: (context, state) => const BakerAvailabilityScreen(),
+    ),
   ],
   errorBuilder: (context, state) => Scaffold(
     backgroundColor: AppColors.bg,
@@ -201,10 +243,7 @@ GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            '🎂',
-            style: TextStyle(fontSize: 64),
-          ),
+          Icon(Icons.error_outline, color: AppColors.gold, size: 56),
           SizedBox(height: 16),
           Text(
             'Página no encontrada',
@@ -226,4 +265,4 @@ GoRouter createGoRouter(SupabaseAuthProvider authProvider) => GoRouter(
       ),
     ),
   ),
-  );
+);

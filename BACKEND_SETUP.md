@@ -110,6 +110,41 @@ static const String supabaseAnonKey = 'your-anon-key-here';
 
 ---
 
+### 4.4. Perfiles automáticos, comercio y seguridad (migraciones 004 a 006)
+
+Ejecuta **en este orden**, cada una en una pestaña nueva del SQL Editor:
+
+| Archivo | Qué hace |
+|---|---|
+| `004_handle_new_user.sql` | Crea el perfil público (y el de repostero) automáticamente al registrarse. |
+| `005_commerce_workflow.sql` | Carrito, pedidos, cotizaciones, disponibilidad y categorías iniciales. |
+| `006_security_hardening.sql` | Cierra los huecos de seguridad (ver `backend/SECURITY_REVIEW.md`). **Es obligatoria.** |
+
+### 4.5. Datos de prueba (solo desarrollo)
+
+Ejecuta `007_seed_demo_data.sql` para tener contenido de inmediato. Crea 3 cuentas
+con contraseña `Demo#2026Dan`:
+
+| Rol | Correo |
+|---|---|
+| Repostera | `ana.repostera@danhee.test` |
+| Repostero | `luis.repostero@danhee.test` |
+| Cliente | `cliente@danhee.test` |
+
+Además: 2 talleres verificados con horarios, 10 pasteles, 1 cita, 2 pedidos y 1 reseña.
+**No ejecutes este archivo en producción.** Al final trae un bloque para borrar todo.
+
+> Un repostero que se registra desde la app queda **sin verificar** y no aparece en el
+> catálogo. Para verificarlo desde el SQL Editor:
+> `update public.baker_profiles set is_verified = true where business_name = 'Nombre del taller';`
+
+### 4.6. Confirmación de correo
+
+Mientras pruebas, desactiva **Authentication → Providers → Email → Confirm email**;
+si no, cada cuenta nueva debe confirmar su correo antes de iniciar sesión.
+
+---
+
 ## ✅ Paso 5: Verificar la Conexión
 
 ### 5.1. Ejecutar la App
@@ -183,7 +218,11 @@ danhee-movil/
 │       └── migrations/
 │           ├── 001_create_tables.sql
 │           ├── 002_rls_policies.sql
-│           └── 003_storage_config.sql
+│           ├── 003_storage_config.sql
+│           ├── 004_handle_new_user.sql
+│           ├── 005_commerce_workflow.sql
+│           ├── 006_security_hardening.sql
+│           └── 007_seed_demo_data.sql
 ├── .env.example                 # Plantilla de variables de entorno
 ├── .env                         # Tus credenciales (crear este archivo)
 └── pubspec.yaml                 # ✅ Ya incluye supabase_flutter

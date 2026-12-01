@@ -1,12 +1,27 @@
+import 'package:danhee_movil/backend/services/auth_service.dart';
 import 'package:danhee_movil/models/cake.dart';
-import 'package:danhee_movil/providers/auth_provider.dart';
 import 'package:danhee_movil/providers/cart_provider.dart';
-import 'package:danhee_movil/repositories/auth_repository.dart';
+import 'package:danhee_movil/providers/supabase_auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
+
+/// AuthService falso: el inicio de sesión siempre falla, sin tocar Supabase.
+class _FailingAuthService implements AuthService {
+  @override
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) async {
+    throw Exception('Credenciales inválidas');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   test('auth provider surfaces failed credentials and resets loading', () async {
-    final provider = AuthProvider(repository: MockAuthRepository());
+    final provider = SupabaseAuthProvider(authService: _FailingAuthService());
 
     final authenticated = await provider.login(
       'cliente@danhee.test',

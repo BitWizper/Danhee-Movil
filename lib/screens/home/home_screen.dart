@@ -1,26 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../config/app_theme.dart';
 import '../../config/routes.dart';
-import '../../providers/auth_provider.dart';
-import '../../providers/cart_provider.dart';
-import '../../widgets/cards/cake_card.dart';
+import '../../providers/supabase_auth_provider.dart';
+import '../../widgets/common/cake_image.dart';
+import '../cart/cart_screen.dart';
+import '../explore/explore_screen.dart';
 import '../../widgets/common/animated_background.dart';
-import '../../models/cake.dart';
-import '../../repositories/cake_repository.dart';
+import '../../backend/services/commerce_service.dart';
+import '../../utils/formatters.dart';
 
 /// Pantalla principal (Home)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-  
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
-  
+  // Las pestañas se construyen al visitarlas por primera vez (evita cargar
+  // catálogo y carrito antes de que el usuario los necesite).
+  final Set<int> _visited = {0};
+  // Cambiar esta versión reconstruye el carrito para mostrar datos frescos.
+  int _cartVersion = 0;
+
+  Widget _tab(int index) {
+    switch (index) {
+      case 0:
+        return const _HomeContent();
+      case 1:
+        return const ExploreScreen();
+      case 2:
+        final isClient = context.read<SupabaseAuthProvider>().isClient;
+        return isClient
+            ? CartScreen(key: ValueKey(_cartVersion))
+            : const _ClientOnlyNotice();
+      default:
+        return const _ProfileContent();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -28,11 +51,9 @@ class _HomeScreenState extends State<HomeScreen> {
       body: AnimatedBackground(
         child: IndexedStack(
           index: _currentIndex,
-          children: const [
-            _HomeContent(),
-            _ExploreContent(),
-            _CartContent(),
-            _ProfileContent(),
+          children: [
+            for (var i = 0; i < 4; i++)
+              _visited.contains(i) ? _tab(i) : const SizedBox.shrink(),
           ],
         ),
       ),
@@ -41,6 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: (index) {
           setState(() {
             _currentIndex = index;
+            _visited.add(index);
+            if (index == 2) _cartVersion++;
           });
         },
         items: const [
@@ -72,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _HomeContent extends StatelessWidget {
   const _HomeContent();
-  
+
   @override
   Widget build(BuildContext context) {
     return CustomScrollView(
@@ -95,22 +118,14 @@ class _HomeContent extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.surface,
-                    AppColors.bg,
-                  ],
+                  colors: [AppColors.surface, AppColors.bg],
                 ),
               ),
-              child: Center(
-                child: Text(
-                  '🎂',
-                  style: TextStyle(fontSize: 80),
-                ),
-              ),
+              child: Center(child: Text('🎂', style: TextStyle(fontSize: 80))),
             ),
           ),
         ),
-        
+
         // Contenido
         SliverToBoxAdapter(
           child: Padding(
@@ -118,13 +133,74 @@ class _HomeContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Acceso principal al personalizador 3D
+                InkWell(
+                  onTap: () => GoRouter.of(context).push(AppRoutes.cakeDesigner),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF2B2118), Color(0xFF17120E)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      border: Border.all(color: AppColors.goldDim),
+                    ),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'TU IDEA, EN 3D',
+                                style: TextStyle(
+                                  color: AppColors.gold,
+                                  letterSpacing: 1.5,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              SizedBox(height: 7),
+                              Text(
+                                'Diseña el pastel perfecto',
+                                style: TextStyle(
+                                  color: AppColors.cream,
+                                  fontSize: 21,
+                                  fontFamily: 'Cormorant Garamond',
+                                ),
+                              ),
+                              SizedBox(height: 5),
+                              Text(
+                                'Personaliza niveles, cobertura y detalles.',
+                                style: TextStyle(
+                                  color: AppColors.muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.view_in_ar_rounded,
+                          color: AppColors.gold,
+                          size: 42,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+
                 // Sección de categorías
                 Text(
                   'Categorías',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Categorías horizontal
                 SizedBox(
                   height: 100,
@@ -134,46 +210,50 @@ class _HomeContent extends StatelessWidget {
                       _CategoryCard(
                         icon: Icons.favorite,
                         label: 'Boda',
-                        onTap: () => GoRouter.of(context).go(AppRoutes.wedding),
+                        onTap: () => GoRouter.of(context).push(AppRoutes.wedding),
                       ),
                       _CategoryCard(
                         icon: Icons.cake,
                         label: 'Cumpleaños',
-                        onTap: () => GoRouter.of(context).go(AppRoutes.birthday),
+                        onTap: () =>
+                            GoRouter.of(context).push(AppRoutes.birthday),
                       ),
                       _CategoryCard(
                         icon: Icons.child_care,
                         label: 'Baby Shower',
-                        onTap: () => GoRouter.of(context).go(AppRoutes.babyshower),
+                        onTap: () =>
+                            GoRouter.of(context).push(AppRoutes.babyshower),
                       ),
                       _CategoryCard(
                         icon: Icons.business,
                         label: 'Corporativo',
-                        onTap: () => GoRouter.of(context).go(AppRoutes.corporate),
+                        onTap: () =>
+                            GoRouter.of(context).push(AppRoutes.corporate),
                       ),
                       _CategoryCard(
                         icon: Icons.school,
                         label: 'Graduación',
-                        onTap: () => GoRouter.of(context).go(AppRoutes.graduation),
+                        onTap: () =>
+                            GoRouter.of(context).push(AppRoutes.graduation),
                       ),
                       _CategoryCard(
                         icon: Icons.celebration,
                         label: 'XV Años',
-                        onTap: () => GoRouter.of(context).go(AppRoutes.xv),
+                        onTap: () => GoRouter.of(context).push(AppRoutes.xv),
                       ),
                     ],
                   ),
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Pasteles destacados
                 Text(
                   'Pasteles Destacados',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Lista de pasteles (placeholder)
                 _FeaturedCakesList(),
               ],
@@ -189,13 +269,13 @@ class _CategoryCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  
+
   const _CategoryCard({
     required this.icon,
     required this.label,
     required this.onTap,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -225,76 +305,143 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
-class _FeaturedCakesList extends StatelessWidget {
+class _FeaturedCakesList extends StatefulWidget {
   const _FeaturedCakesList();
-  
+
+  @override
+  State<_FeaturedCakesList> createState() => _FeaturedCakesListState();
+}
+
+class _FeaturedCakesListState extends State<_FeaturedCakesList> {
+  late final Future<List<Map<String, dynamic>>> _future = _load();
+
+  /// Primero los marcados como destacados; si no hay, los más recientes.
+  Future<List<Map<String, dynamic>>> _load() async {
+    final service = context.read<CommerceService>();
+    final featured = await service.catalog(featuredOnly: true, limit: 8);
+    if (featured.isNotEmpty) return featured;
+    return service.catalog(limit: 8);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Cake>>(
-      future: MockRepositories.cakes.getCakes(featuredOnly: true),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Text('No se pudieron cargar los pasteles destacados.');
-        }
-        if (!snapshot.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.gold),
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(
+            height: 220,
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.gold),
+            ),
           );
         }
-        return Column(
-          children: snapshot.data!.map((cake) {
-            return CakeCard(
-              cake: cake,
-              onTap: () => GoRouter.of(context).pushNamed(
-                'cake-detail',
-                pathParameters: {'id': cake.id},
-              ),
-              onAddToCart: () async {
-                final auth = context.read<AuthProvider>();
-                if (!auth.isAuthenticated || !auth.isClient) {
-                  GoRouter.of(context).go(AppRoutes.login);
-                  return;
-                }
-                final added = await context.read<CartProvider>().addToCart(cake);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(added
-                        ? '${cake.name} agregado al carrito'
-                        : 'No se pudo agregar el pastel'),
-                  ));
-                }
-              },
-            );
-          }).toList(),
+        if (snapshot.hasError) {
+          return Text(
+            'No se pudo cargar el catálogo: ${describeError(snapshot.error!)}',
+          );
+        }
+        final cakes = snapshot.data ?? [];
+        if (cakes.isEmpty) {
+          return const Text(
+            'Pronto encontrarás aquí los pasteles de nuestros reposteros.',
+          );
+        }
+        return SizedBox(
+          height: 250,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: cakes.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _FeaturedCakeCard(cake: cakes[i]),
+          ),
         );
       },
     );
   }
 }
 
-class _ExploreContent extends StatelessWidget {
-  const _ExploreContent();
-  
+class _FeaturedCakeCard extends StatelessWidget {
+  const _FeaturedCakeCard({required this.cake});
+
+  final Map<String, dynamic> cake;
+
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ElevatedButton(
-        onPressed: () => GoRouter.of(context).go(AppRoutes.explore),
-        child: const Text('Explorar pasteles'),
+    final baker = (cake['baker_profiles'] as Map?)?['business_name'];
+    final slug = (cake['categories'] as Map?)?['slug'] as String?;
+    return SizedBox(
+      width: 220,
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => GoRouter.of(context).push('/pastel/${cake['id']}'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CakeImage(
+                url: cake['image_url'] as String?,
+                categorySlug: slug,
+                height: 140,
+                width: double.infinity,
+                iconSize: 48,
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${cake['name'] ?? 'Pastel'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.cream,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${baker ?? 'Repostero DAN HEE'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      Formatters.money(cake['price'] as num),
+                      style: const TextStyle(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _CartContent extends StatelessWidget {
-  const _CartContent();
-  
+class _ClientOnlyNotice extends StatelessWidget {
+  const _ClientOnlyNotice();
+
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ElevatedButton(
-        onPressed: () => GoRouter.of(context).go(AppRoutes.cart),
-        child: const Text('Abrir carrito'),
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Text(
+          'El carrito es solo para cuentas de cliente.',
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }
@@ -302,10 +449,10 @@ class _CartContent extends StatelessWidget {
 
 class _ProfileContent extends StatelessWidget {
   const _ProfileContent();
-  
+
   @override
   Widget build(BuildContext context) {
-    return Consumer<AuthProvider>(
+    return Consumer<SupabaseAuthProvider>(
       builder: (context, authProvider, child) {
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -316,7 +463,7 @@ class _ProfileContent extends StatelessWidget {
                 radius: 50,
                 backgroundColor: AppColors.gold,
                 child: Text(
-                  authProvider.user?.name?.substring(0, 1).toUpperCase() ?? 'U',
+                  authProvider.user?.name.substring(0, 1).toUpperCase() ?? 'U',
                   style: TextStyle(
                     fontSize: 32,
                     color: AppColors.bg,
@@ -325,43 +472,48 @@ class _ProfileContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              
+
               Text(
                 authProvider.user?.name ?? 'Usuario',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
-              
+
               Text(
                 authProvider.user?.email ?? '',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.muted,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.muted),
               ),
-              
+
               const SizedBox(height: 24),
-              
+
               // Opciones del menú
               _MenuOption(
-                icon: Icons.person,
-                title: 'Mi Perfil',
-                onTap: () {},
-              ),
-              _MenuOption(
-                icon: Icons.shopping_bag,
+                icon: Icons.event_note_outlined,
                 title: 'Mis Citas',
-                onTap: () => GoRouter.of(context).go(AppRoutes.myAppointments),
+                onTap: () => GoRouter.of(context).push(AppRoutes.myAppointments),
               ),
               if (authProvider.isBaker)
                 _MenuOption(
                   icon: Icons.dashboard,
                   title: 'Dashboard de Repostero',
-                  onTap: () => GoRouter.of(context).go(AppRoutes.bakerDashboard),
+                  onTap: () =>
+                      GoRouter.of(context).push(AppRoutes.bakerDashboard),
                 ),
               _MenuOption(
-                icon: Icons.settings,
-                title: 'Configuración',
-                onTap: () {},
+                icon: Icons.receipt_long_outlined,
+                title: 'Mis pedidos',
+                onTap: () => GoRouter.of(context).push(AppRoutes.orders),
+              ),
+              _MenuOption(
+                icon: Icons.request_quote_outlined,
+                title: 'Mis cotizaciones',
+                onTap: () => GoRouter.of(context).push(AppRoutes.quotes),
+              ),
+              _MenuOption(
+                icon: Icons.event_available_outlined,
+                title: 'Agendar degustación',
+                onTap: () => GoRouter.of(context).push(AppRoutes.appointment),
               ),
               _MenuOption(
                 icon: Icons.logout,
@@ -395,13 +547,13 @@ class _MenuOption extends StatelessWidget {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
-  
+
   const _MenuOption({
     required this.icon,
     required this.title,
     required this.onTap,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return Card(
