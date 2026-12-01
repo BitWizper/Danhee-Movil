@@ -20,15 +20,8 @@ Future<void> main() async {
     return;
   }
 
-  // Modo de demostración: cada ejecución comienza en el formulario de login.
-  // Se limpia la sesión persistida para evitar entrar directamente al Home
-  // durante las pruebas con cuentas de demostración. En producción, elimina
-  // este signOut para conservar la sesión del usuario entre aperturas.
-  try {
-    await SupabaseConfig.auth.signOut();
-  } catch (_) {
-    // Si no había sesión activa, se continúa normalmente.
-  }
+  // Se conserva la sesión de Supabase entre aperturas.
+  // El cierre de sesión debe ocurrir únicamente cuando el usuario lo solicita.
 
   final supabaseAuthProvider = SupabaseAuthProvider();
   await supabaseAuthProvider.initAuth();

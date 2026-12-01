@@ -56,18 +56,42 @@ class CakeImage extends StatelessWidget {
   }
 
   Widget _fallback() {
-    return Container(
+    // Fotografías de demostración incluidas en el APK: el catálogo nunca
+    // queda vacío visualmente aunque un registro todavía no tenga imagen.
+    const demoAssets = [
+      'assets/demo_cakes/cake_01.jpg',
+      'assets/demo_cakes/cake_02.jpg',
+      'assets/demo_cakes/cake_03.jpg',
+      'assets/demo_cakes/cake_04.jpg',
+      'assets/demo_cakes/cake_05.jpg',
+      'assets/demo_cakes/cake_06.jpg',
+      'assets/demo_cakes/cake_07.jpg',
+      'assets/demo_cakes/cake_08.jpg',
+      'assets/demo_cakes/cake_09.jpg',
+      'assets/demo_cakes/cake_10.jpg',
+    ];
+    final seed = (categorySlug ?? 'cake').codeUnits.fold<int>(
+      0, (value, unit) => value + unit,
+    );
+    final asset = demoAssets[seed % demoAssets.length];
+    return Image.asset(
+      asset,
       width: width,
       height: height,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.surface2, AppColors.surface],
+      fit: fit,
+      errorBuilder: (_, __, ___) => Container(
+        width: width,
+        height: height,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.surface2, AppColors.surface],
+          ),
         ),
-      ),
-      child: Center(
-        child: Icon(iconFor(categorySlug), size: iconSize, color: AppColors.goldDim),
+        child: Center(
+          child: Icon(iconFor(categorySlug), size: iconSize, color: AppColors.goldDim),
+        ),
       ),
     );
   }

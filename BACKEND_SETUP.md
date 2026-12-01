@@ -119,6 +119,10 @@ Ejecuta **en este orden**, cada una en una pestaña nueva del SQL Editor:
 | `004_handle_new_user.sql` | Crea el perfil público (y el de repostero) automáticamente al registrarse. |
 | `005_commerce_workflow.sql` | Carrito, pedidos, cotizaciones, disponibilidad y categorías iniciales. |
 | `006_security_hardening.sql` | Cierra los huecos de seguridad (ver `backend/SECURITY_REVIEW.md`). **Es obligatoria.** |
+| `007_seed_demo_data.sql` | Datos y cuentas de demostración; solo para desarrollo. |
+| `008_demo_cake_images.sql` | Opcional: asigna URLs de imágenes que subas manualmente al bucket. La app ya incluye imágenes locales de muestra, así que no es necesaria para ver fotografías. |
+| `009_fix_demo_accounts.sql` | Opcional: repara las cuentas de demostración si el inicio de sesión falla. |
+| `010_api_grants.sql` | Concede permisos SQL necesarios para la API; ejecútala al final si aún no se aplicaron los grants. |
 
 ### 4.5. Datos de prueba (solo desarrollo)
 
@@ -363,10 +367,10 @@ Después de ejecutar la app, puedes verificar los datos en:
 1. ✅ Configurar Supabase
 2. ✅ Ejecutar migraciones
 3. ✅ Probar conexión
-4. 🔄 Migrar tu lógica existente de API REST a Supabase
-5. 🔄 Implementar autenticación con Supabase Auth
-6. 🔄 Implementar chat real-time
-7. 🔄 Implementar subida de imágenes con Storage
+4. Verificar el catálogo desde una cuenta cliente y una cuenta repostera.
+5. Probar la publicación de una foto desde galería y desde cámara.
+6. Crear un pedido y una degustación desde cliente y actualizar sus estados desde repostero.
+7. Probar una cotización personalizada de principio a fin.
 
 ---
 

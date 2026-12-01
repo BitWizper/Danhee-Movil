@@ -115,7 +115,7 @@ class CommerceService {
     final bakerId = await _bakerProfileId();
     final rows = await _db
         .from('cakes')
-        .select('*, categories(name)')
+        .select('*, categories(name,slug)')
         .eq('baker_id', bakerId)
         .order('created_at', ascending: false);
     return _rows(rows);

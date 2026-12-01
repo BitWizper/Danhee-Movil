@@ -1,76 +1,87 @@
 import 'dart:io';
-
+import 'package:path/path.dart' as path;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 
-/// Servicio de almacenamiento de archivos
-/// Maneja subida y eliminación de imágenes en Supabase Storage
+/// Servicio de almacenamiento de archivos en Supabase Storage.
 class StorageService {
   SupabaseClient get _client => SupabaseConfig.client;
 
-  /// Subir imagen de pastel
+  /// Sube una fotografía conservando su formato y devuelve la URL pública.
   Future<String> uploadCakeImage(File imageFile) async {
     final userId = SupabaseConfig.currentUserId;
-    if (userId == null) throw StateError('Inicia sesión para subir imágenes.');
-    // La primera carpeta debe ser el id del usuario (política de Storage 006).
-    final fileName = '$userId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    if (userId == null) {
+      throw StateError('Inicia sesión para subir imágenes.');
+    }
 
-    await _client.storage
-        .from(SupabaseConfig.bucketCakeImages)
-        .upload(
-          fileName,
-          imageFile,
-          fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
-        );
+    final extension = path.extension(imageFile.path).toLowerCase();
+    const allowed = {'.jpg', '.jpeg', '.png', '.webp', '.gif'};
+    if (!allowed.contains(extension)) {
+      throw ArgumentError('Formato no compatible. Usa JPG, PNG o WebP.');
+    }
+
+    final contentType = switch (extension) {
+      '.png' => 'image/png',
+      '.webp' => 'image/webp',
+      '.gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
+    final fileName =
+        '$userId/${DateTime.now().microsecondsSinceEpoch}$extension';
+
+    await _client.storage.from(SupabaseConfig.bucketCakeImages).upload(
+      fileName,
+      imageFile,
+      fileOptions: FileOptions(
+        cacheControl: '3600',
+        upsert: false,
+        contentType: contentType,
+      ),
+    );
 
     return _client.storage
         .from(SupabaseConfig.bucketCakeImages)
         .getPublicUrl(fileName);
   }
 
-  /// Subir avatar de usuario
   Future<String> uploadAvatar(File imageFile, String userId) async {
-    final fileName = '$userId/avatar.jpg';
+    final extension = path.extension(imageFile.path).toLowerCase();
+    final safeExtension = {'.png', '.webp'}.contains(extension)
+        ? extension
+        : '.jpg';
+    final fileName = '$userId/avatar$safeExtension';
 
-    await _client.storage
-        .from(SupabaseConfig.bucketAvatars)
-        .upload(
-          fileName,
-          imageFile,
-          fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
-        );
+    await _client.storage.from(SupabaseConfig.bucketAvatars).upload(
+      fileName,
+      imageFile,
+      fileOptions: const FileOptions(
+        cacheControl: '3600',
+        upsert: true,
+      ),
+    );
 
     return _client.storage
         .from(SupabaseConfig.bucketAvatars)
         .getPublicUrl(fileName);
   }
 
-  /// Eliminar imagen de pastel
   Future<void> deleteCakeImage(String path) async {
     await _client.storage.from(SupabaseConfig.bucketCakeImages).remove([path]);
   }
 
-  /// Eliminar avatar
   Future<void> deleteAvatar(String path) async {
     await _client.storage.from(SupabaseConfig.bucketAvatars).remove([path]);
   }
 
-  /// Obtener URL pública de imagen de pastel
-  String getCakeImageUrl(String path) {
-    return _client.storage
-        .from(SupabaseConfig.bucketCakeImages)
-        .getPublicUrl(path);
-  }
+  String getCakeImageUrl(String path) => _client.storage
+      .from(SupabaseConfig.bucketCakeImages)
+      .getPublicUrl(path);
 
-  /// Obtener URL pública de avatar
-  String getAvatarUrl(String path) {
-    return _client.storage
-        .from(SupabaseConfig.bucketAvatars)
-        .getPublicUrl(path);
-  }
+  String getAvatarUrl(String path) => _client.storage
+      .from(SupabaseConfig.bucketAvatars)
+      .getPublicUrl(path);
 
-  /// Listar imágenes de un bucket
   Future<List<String>> listFiles(String bucket, {String? path}) async {
     final response = await _client.storage.from(bucket).list(path: path);
     return response.map((file) => file.name).toList();

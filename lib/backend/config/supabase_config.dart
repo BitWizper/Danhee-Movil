@@ -34,11 +34,10 @@ class SupabaseConfig {
   /// Debe llamarse en main.dart antes de runApp()
   static Future<void> initialize() async {
     await loadEnv();
-    // Modo demostración (por defecto): la sesión NO se guarda en disco, así que
-    // cada ejecución empieza en /login. Para conservar la sesión entre
-    // aperturas, agrega PERSIST_SESSION=true en el .env.
+    // La sesión se conserva por defecto. Para forzar el
+    // inicio de sesión en cada apertura, configura PERSIST_SESSION=false.
     final persist =
-        (dotenv.env['PERSIST_SESSION'] ?? 'false').toLowerCase() == 'true';
+        (dotenv.env['PERSIST_SESSION'] ?? 'true').toLowerCase() == 'true';
     await Supabase.initialize(
       url: supabaseUrl,
       anonKey: supabaseAnonKey,

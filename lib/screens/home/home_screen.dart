@@ -343,9 +343,7 @@ class _FeaturedCakesListState extends State<_FeaturedCakesList> {
         }
         final cakes = snapshot.data ?? [];
         if (cakes.isEmpty) {
-          return const Text(
-            'Pronto encontrarás aquí los pasteles de nuestros reposteros.',
-          );
+          return const _DemoInspirationGallery();
         }
         return SizedBox(
           height: 250,
@@ -566,4 +564,68 @@ class _MenuOption extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Galería local para que la app tenga contenido visual incluso antes de
+/// conectar un catálogo real. Estas fotos son ilustrativas, no productos.
+class _DemoInspirationGallery extends StatelessWidget {
+  const _DemoInspirationGallery();
+
+  static const _images = [
+    'assets/demo_cakes/cake_01.jpg',
+    'assets/demo_cakes/cake_02.jpg',
+    'assets/demo_cakes/cake_03.jpg',
+    'assets/demo_cakes/cake_04.jpg',
+    'assets/demo_cakes/cake_05.jpg',
+    'assets/demo_cakes/cake_06.jpg',
+    'assets/demo_cakes/cake_07.jpg',
+    'assets/demo_cakes/cake_08.jpg',
+    'assets/demo_cakes/cake_09.jpg',
+    'assets/demo_cakes/cake_10.jpg',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'Estamos preparando la vitrina de nuestros reposteros. Mientras tanto, explora estas imágenes de inspiración.',
+        style: TextStyle(color: AppColors.muted, height: 1.4),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 190,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: _images.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, index) => SizedBox(
+            width: 155,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(_images[index], fit: BoxFit.cover),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(9),
+                      color: Colors.black54,
+                      child: const Text(
+                        'Inspiración visual',
+                        style: TextStyle(color: Colors.white, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }

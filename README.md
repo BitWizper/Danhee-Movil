@@ -1,168 +1,112 @@
 # Danhee Cake
 
-Aplicación Flutter para explorar pasteles, gestionar un carrito y solicitar citas con reposteros. Por ahora los flujos principales funcionan con repositorios de demostración locales; no necesitan un backend.
+Aplicación móvil multiplataforma desarrollada con Flutter y Dart para conectar clientes con reposteros. El proyecto integra Supabase Auth, PostgreSQL y Supabase Storage.
+
+## Funcionalidades
+
+### Cliente
+- Registro e inicio de sesión.
+- Explorar catálogo y consultar el detalle de pasteles.
+- Agregar productos al carrito y enviar pedidos.
+- Diseñar un pastel personalizado y solicitar cotización.
+- Solicitar y consultar citas de degustación.
+- Consultar el estado de pedidos y cotizaciones.
+
+### Repostero
+- Dashboard con resumen de pasteles, pedidos nuevos y citas pendientes.
+- Crear, editar y eliminar pasteles del catálogo.
+- Subir una fotografía desde la galería o tomarla con la cámara.
+- Consultar pedidos y actualizar sus estados.
+- Revisar diseños personalizados y enviar cotizaciones.
+- Confirmar o completar citas y configurar disponibilidad.
+
+La aplicación no procesa pagos bancarios: el pedido se registra como solicitud para que cliente y repostero coordinen el pago.
 
 ## Requisitos
 
 - Flutter compatible con Dart 3.8.1 o superior.
-- Dependencias instaladas con `flutter pub get`.
+- Proyecto de Supabase configurado.
+- Android Studio / Android SDK o Xcode para compilar en iOS.
 
-## Ejecutar
+## Configuración inicial
+
+1. Abre la carpeta `Danhee-Movil`.
+2. Completa el archivo `.env` con las credenciales publicables de tu proyecto Supabase:
+
+```env
+SUPABASE_URL=https://TU-PROYECTO.supabase.co
+SUPABASE_ANON_KEY=TU_ANON_KEY
+PERSIST_SESSION=true
+```
+
+Nunca coloques una clave `service_role` en la aplicación móvil.
+
+3. En Supabase SQL Editor, ejecuta las migraciones en orden:
+
+| Migración | Propósito |
+|---|---|
+| `001_create_tables.sql` | Tablas base. |
+| `002_rls_policies.sql` | Políticas de acceso por usuario. |
+| `003_storage_config.sql` | Buckets y políticas iniciales de Storage. |
+| `004_handle_new_user.sql` | Creación automática de perfiles al registrarse. |
+| `005_commerce_workflow.sql` | Carrito, pedidos, cotizaciones, disponibilidad y categorías. |
+| `006_security_hardening.sql` | Endurecimiento de RLS, integridad y Storage. Obligatoria. |
+| `007_seed_demo_data.sql` | Datos de prueba; solo desarrollo. |
+| `008_demo_cake_images.sql` | Opcional; URLs de imágenes cargadas manualmente al bucket. |
+| `009_fix_demo_accounts.sql` | Opcional; reparación de cuentas demo si presentan errores de acceso. |
+| `010_api_grants.sql` | Grants para los roles de la API; ejecutar al final. |
+
+Los reposteros nuevos quedan sin verificar y no aparecen en el catálogo público hasta que un administrador los verifique. Para probar los flujos, puedes utilizar las cuentas creadas por la migración 007. No ejecutes datos de demostración en producción.
+
+4. Instala dependencias y ejecuta:
 
 ```shell
 flutter pub get
 flutter run
 ```
 
-La app muestra datos locales de pasteles, carrito y citas. Las cuentas disponibles son:
+## Fotografías del catálogo
 
-| Rol | Correo | Contraseña |
-|---|---|---|
-| Cliente | `cliente@danhee.test` | `cliente123` |
-| Repostero | `repostero@danhee.test` | `repostero123` |
+- En `Mi catálogo`, el repostero puede elegir **Galería** o **Tomar foto**.
+- La app solicita permisos de cámara o fotos cuando se utiliza la función.
+- La fotografía se limita a 5 MB y se sube al bucket `cake-images`.
+- Se conserva la extensión y el tipo MIME del archivo.
+- La URL pública de Supabase Storage se guarda en `cakes.image_url`; por eso la foto se muestra en el catálogo del cliente y en el detalle del pastel.
+- Se incluyen diez imágenes locales en `assets/demo_cakes/`. Se utilizan como imágenes ilustrativas cuando un pastel no tiene fotografía remota y como galería de inspiración cuando el catálogo está vacío. No representan productos reales.
 
-También se pueden crear cuentas desde la pantalla de registro. La sesión se conserva en almacenamiento seguro.
+Android declara permisos de cámara y lectura de imágenes en `android/app/src/main/AndroidManifest.xml`. iOS declara los textos de uso de cámara y fototeca en `ios/Runner/Info.plist`.
 
-## Organización
+## Estructura principal
 
-- `lib/screens/`: pantallas y flujos de interfaz.
-- `lib/providers/`: estado de autenticación y carrito.
-- `lib/repositories/`: contratos de acceso a datos y sus implementaciones mock.
-- `lib/api/api_service.dart`: cliente HTTP para futuras implementaciones remotas.
-- `lib/config/api_config.dart`: URL base y endpoints del backend.
+- `lib/screens/`: pantallas de cliente y repostero.
+- `lib/backend/services/`: servicios de Supabase y lógica comercial.
+- `lib/backend/config/`: configuración de Supabase.
+- `lib/providers/`: estado de autenticación.
+- `lib/widgets/`: componentes reutilizables, incluidas las imágenes del catálogo.
+- `backend/supabase/migrations/`: esquema, políticas y datos de prueba.
+- `assets/demo_cakes/`: fotografías ilustrativas incluidas en la app.
 
-Los contratos `CakeRepository`, `CartRepository`, `AppointmentRepository` y `AuthRepository` separan las pantallas de la fuente de datos. Los providers/pantallas usan los mocks por defecto. Cuando esté disponible el backend, se puede implementar cada contrato usando `ApiService` e inyectar esas implementaciones sin cambiar las pantallas.
+## Compilación
 
-## Validación
-
-```shell
-flutter analyze --no-pub
-flutter test --no-pub
-```
-
-## Firebase, permisos y seguridad
-
-La app inicia con autenticación demo local. `FirebaseAuthRepository` es una
-implementación opcional: configura Firebase con FlutterFire fuera del código
-fuente y pásala a `AuthProvider(repository: ...)` después de inicializar Firebase.
-No se incluyen archivos de configuración Firebase ni credenciales. Para autorizar
-reposteros, inyecta un `bakerRoleProvisioner` respaldado por un servicio confiable;
-la app solo acepta el rol desde claims de Firebase y no debe asignarlo localmente.
-
-El registro valida correo, contraseña (12-128 caracteres, mayúscula, minúscula,
-número y símbolo) y confirmación. Los tokens se almacenan mediante almacenamiento
-seguro; cerrar sesión elimina la sesión, los datos locales del usuario, el carrito
-demo y la caché de imágenes. Cámara e imágenes requieren permiso en tiempo de
-ejecución; Android e iOS incluyen sus declaraciones y textos de uso.
-
-La única URL configurada por defecto es `http://localhost:4000/api`, destinada al
-desarrollo y centralizada en `lib/config/api_config.dart`. Se puede sustituir al
-compilar con `--dart-define=API_BASE_URL=https://tu-api`; usa HTTPS en producción.
-No guardes secretos ni claves privadas en la app móvil.
-
-## Versionado
-
-`pubspec.yaml` usa el formato `MAJOR.MINOR.PATCH+BUILD`; ahora está en `1.0.0+1`.
-Incrementa MAJOR para cambios incompatibles, MINOR para funcionalidades compatibles
-y PATCH para correcciones compatibles. Aumenta BUILD en cada binario distribuido;
-Android lo utiliza como `versionCode`, que debe ser siempre mayor que el anterior.
-Usa tags Git como `v1.0.0` para identificar las liberaciones.
-
-## Firma y compilación Android
-
-Desde la raíz del repositorio, genera una llave de publicación con `keytool`:
+Para generar un APK de depuración:
 
 ```shell
-keytool -genkeypair -v -keystore android/app/upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+flutter build apk --debug
 ```
 
-`keytool` solicitará las contraseñas y los datos del certificado. Después crea
-`android/key.properties` localmente con este contenido y reemplaza los valores de
-ejemplo por los datos que hayas elegido:
-
-```properties
-storePassword=REEMPLAZAR
-keyPassword=REEMPLAZAR
-keyAlias=upload
-storeFile=app/upload-keystore.jks
-```
-
-No subas `android/key.properties`, `*.jks` ni `*.keystore` a GitHub. Conserva una
-copia de respaldo segura de la llave y sus contraseñas: son necesarias para firmar
-futuras actualizaciones de la misma app. Los builds debug no necesitan estos archivos;
-los builds release se detienen con un error claro si faltan.
-
-Con `android/key.properties` y la llave en su ruta, ejecuta uno de estos comandos:
+Para compilar una versión de publicación, crea tu propio keystore y configura `android/key.properties` localmente. No compartas ni subas el keystore ni sus contraseñas.
 
 ```shell
-flutter build appbundle --release
 flutter build apk --release
 ```
 
-El App Bundle queda en `build/app/outputs/bundle/release/app-release.aab` y el APK
-en `build/app/outputs/flutter-apk/app-release.apk`. El AAB está destinado a Google
-Play; el APK se puede instalar directamente para pruebas o distribución controlada.
+## Validación
 
-## Distribución y conexión del backend
+Antes de entregar o publicar, ejecuta:
 
-Para distribuir una versión, sube el código y un tag como `v1.0.0` a
-[BitWizper/Danhee-Movil](https://github.com/BitWizper/Danhee-Movil), crea una GitHub
-Release desde ese tag y adjunta el AAB o APK firmado. Como alternativa para pruebas
-internas, comparte el APK mediante una carpeta compartida con acceso restringido.
-Distribuye únicamente los artefactos compilados; nunca la llave ni `key.properties`.
+```shell
+flutter analyze
+flutter test
+```
 
-La conexión real del backend queda desacoplada: su URL se configura mediante
-`API_BASE_URL` en `lib/config/api_config.dart` (por ejemplo,
-`--dart-define=API_BASE_URL=https://tu-api`). Los contratos e implementaciones de
-datos están en `lib/repositories/`; ahí se conectará el backend real mediante
-`ApiService`, sin cambiar ahora la lógica mock ni la base de datos.
-
-## Configuración de Supabase y registro
-
-1. Copia `.env.example` como `.env` y completa `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la clave publicable/anon de tu propio proyecto. Nunca coloques una `service_role` en la app móvil.
-2. Ejecuta las migraciones SQL en orden: `001_create_tables.sql`, `002_rls_policies.sql`, `003_storage_config.sql` (si aplica) y `004_handle_new_user.sql`.
-3. La migración `004` crea el registro de `users` y, para el rol repostero, su fila en `baker_profiles`. Los reposteros nuevos quedan con `is_verified = false`.
-4. En Supabase Auth configura si exigirás confirmación de correo. La app contempla los dos casos: sesión inmediata o confirmación antes del primer inicio de sesión.
-
-## Personalizador 3D
-
-La ruta `/disenador` muestra un pastel procedural Three.js dentro de un WebView. Permite cambiar niveles, forma, cobertura y decoración, girar la vista con el dedo y guardar la configuración en `cake_designs`. Requiere conexión a internet para cargar Three.js desde jsDelivr. Es una previsualización conceptual; no calcula cotizaciones ni sustituye la aprobación del repostero.
-
-Para compilar después de incorporar dependencias: `flutter pub get`.
-
-## DAN HEE — flujo comercial integrado (migración 005)
-
-Esta versión conecta catálogo, personalizador 3D, cotizaciones, carrito, pedidos y degustaciones con Supabase. No integra pagos ni captura datos bancarios: el pedido se registra como solicitud y el cliente coordina el pago directamente con el repostero fuera de la app.
-
-### Configuración
-
-1. Copia `.env.example` a `.env` y completa `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
-2. Ejecuta las migraciones en orden `001` a `005` desde Supabase SQL Editor.
-3. Para mostrar a un repostero en el catálogo, un administrador debe aprobar su perfil: `update public.baker_profiles set is_verified = true where user_id = 'UUID_DEL_REPOSTERO';`.
-4. Los horarios iniciales de degustación se crean automáticamente para los perfiles existentes y los nuevos. Cada repostero puede modificarlos desde **Disponibilidad**.
-5. Ejecuta `flutter pub get`, `flutter analyze`, `flutter test` y `flutter run`.
-
-### Flujo de cliente
-
-- Explorar muestra pasteles de reposteros aprobados y permite agregarlos al carrito.
-- El personalizador guarda la configuración 3D y envía una solicitud de cotización. La cifra mostrada es una estimación, no una oferta vinculante.
-- El repostero responde desde **Cotizaciones** con su precio final. El cliente acepta y el diseño se agrega al carrito.
-- El carrito permite cambiar cantidades y enviar una solicitud de pedido. La función SQL valida que todos los artículos pertenezcan al mismo repostero, calcula el subtotal en servidor, crea la orden y sus partidas y vacía el carrito.
-- **Mis pedidos** muestra el avance: solicitud, aceptado, preparación, listo, entregado o cancelado.
-- **Agendar degustación** consulta los horarios del repostero y evita reservar un horario ocupado.
-
-### Flujo de repostero
-
-- **Mi catálogo** permite crear, editar y eliminar pasteles.
-- **Cotizaciones** permite revisar diseños pendientes y responder con un precio final.
-- **Pedidos recibidos** permite actualizar el estado del pedido.
-- **Degustaciones** permite confirmar, completar o cancelar solicitudes.
-- **Disponibilidad** permite publicar y eliminar horarios.
-
-### Consideraciones
-
-- No se realizan cobros desde esta versión. El botón de carrito crea una solicitud comercial, no un pago.
-- El precio dinámico del diseñador es orientativo y se calcula localmente por niveles, forma, cobertura, textura y extras. El precio que se convierte en pedido es el que establece el repostero al cotizar.
-- El personalizador 3D usa Three.js cargado desde CDN dentro de WebView; el dispositivo necesita conexión a internet para descargar la librería.
-- El catálogo público solo muestra talleres con `is_verified = true`.
-- Los pedidos del carrito se separan por repostero: una orden solo puede pertenecer a un taller. Si el carrito contiene productos de varios talleres, la función SQL lo informa y se debe completar un pedido por taller.
+Prueba ambos roles con dos cuentas diferentes y verifica el flujo completo: registro/inicio de sesión, publicación de foto, catálogo del cliente, pedido, cotización y cita. La sincronización de ambos lados depende de que Supabase esté configurado y de que las migraciones estén aplicadas.

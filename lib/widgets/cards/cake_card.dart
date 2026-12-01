@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../config/app_theme.dart';
 import '../../models/cake.dart';
 import '../common/shimmer_effect.dart';
+import '../common/cake_image.dart';
 
 /// Card para mostrar un pastel
 class CakeCard extends StatelessWidget {
@@ -28,39 +28,15 @@ class CakeCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            // Imagen del pastel
-            ClipRRect(
+            // Imagen real del catálogo o fotografía local de demostración.
+            CakeImage(
+              url: cake.imageUrl,
+              categorySlug: cake.categoryId,
+              height: 180,
+              width: double.infinity,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              child: cake.hasImage
-                  ? CachedNetworkImage(
-                      imageUrl: cake.imageUrl!,
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        height: 180,
-                        color: AppColors.surface2,
-                        child: const Center(
-                          child: CircularProgressIndicator(color: AppColors.gold),
-                        ),
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        height: 180,
-                        color: AppColors.surface2,
-                        child: const Center(
-                          child: Icon(Icons.cake, size: 48, color: AppColors.goldDim),
-                        ),
-                      ),
-                    )
-                  : Container(
-                      height: 180,
-                      color: AppColors.surface2,
-                      child: const Center(
-                        child: Icon(Icons.cake, size: 48, color: AppColors.goldDim),
-                      ),
-                    ),
             ),
-            
+
             // Información del pastel
             Padding(
               padding: const EdgeInsets.all(16),
